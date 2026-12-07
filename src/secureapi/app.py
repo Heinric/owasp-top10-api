@@ -119,7 +119,11 @@ def create_app(settings: Settings | None = None, db: Database | None = None,
     db = db or Database(settings.database_path)
     cipher = FieldCipher(settings.encryption_key)
     audit = Audit()
-    login_by_account = RateLimiter(limit=5, window_seconds=900)
+    # A lock per account alone lets anyone lock a victim out by typing wrong passwords (denial of service).
+    # So the tight limit is per account *and* source IP; the per-account limit is much higher and only
+    # stops a distributed attack, and the per-IP limit stops one source spraying many accounts.
+    login_by_account_ip = RateLimiter(limit=5, window_seconds=900)
+    login_by_account = RateLimiter(limit=50, window_seconds=900)
     login_by_ip = RateLimiter(limit=20, window_seconds=900)
     refunds_by_user = RateLimiter(limit=5, window_seconds=60)
 
@@ -210,17 +214,23 @@ def create_app(settings: Settings | None = None, db: Database | None = None,
     @app.post("/auth/login")
     def login(body: LoginIn, request: Request) -> dict:
         c = ctx(request)
-        account_key, ip_key = f"acct:{body.email.lower()}", f"ip:{c['ip']}"
-        if login_by_account.blocked(account_key) or login_by_ip.blocked(ip_key):
-            audit.event("login_throttled", **c)
+        email = body.email.lower()
+        pair_key, account_key, ip_key = f"acct-ip:{email}|{c['ip']}", f"acct:{email}", f"ip:{c['ip']}"
+        limits = {"account_and_ip": (login_by_account_ip, pair_key), "account": (login_by_account, account_key),
+                  "ip": (login_by_ip, ip_key)}
+        hit_limit = next((name for name, (limiter, key) in limits.items() if limiter.blocked(key)), None)
+        if hit_limit:
+            audit.event("login_throttled", limit=hit_limit, **c)
             raise HTTPException(429, "too_many_attempts", headers={"Retry-After": "900"})
         user = db.user_by_email(body.email)
         if not verify_password(user["password_hash"] if user else None, body.password):
-            login_by_account.hit(account_key)
-            login_by_ip.hit(ip_key)
+            for limiter, key in limits.values():
+                limiter.hit(key)
             audit.event("login_failed", **c)
+            if login_by_account.blocked(account_key):
+                audit.event("account_under_attack", outcome="alert", target=f"user:{email}", **c)
             raise HTTPException(401, "invalid_email_or_password")
-        login_by_account.reset(account_key)
+        login_by_account_ip.reset(pair_key)
         audit.event("login_ok", actor=user["id"], outcome="allowed", **c)
         token = issue_token(settings.jwt_secret, user["id"], user["role"], settings.token_minutes)
         return {"access_token": token, "token_type": BEARER, "expires_in": settings.token_minutes * 60}

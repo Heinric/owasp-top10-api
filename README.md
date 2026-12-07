@@ -18,7 +18,7 @@ The Top 10 is usually read as a list of attacks. For whoever builds the system, 
 | **A04 Cryptographic Failures** | Passwords with Argon2id. Shipping address encrypted with AES-256-GCM, with the order id as associated data (a ciphertext copied to another row does not decrypt). Secrets only from the environment | `crypto.py` | `test_a04_crypto.py` |
 | **A05 Injection** | Bound parameters in every query, LIKE wildcards escaped, ORDER BY only from an allowlist, strict input schemas | `db.py`, `app.py` | `test_a05_injection.py` |
 | **A06 Insecure Design** | Threat model written before the code. Refund rules on the server (positive, never above what is left), idempotency key, check and update in one transaction (parallel refunds tested), rate limit, body size limit | `docs/threat-model.md`, `db.py` | `test_a06_insecure_design.py` |
-| **A07 Authentication Failures** | Password policy by length and a common-password list (NIST 800-63B), same error and same time for unknown user and wrong password, throttle per account and per IP, short JWT with algorithm, issuer, audience and expiry checked | `passwords.py`, `crypto.py`, `app.py` | `test_a07_authentication.py` |
+| **A07 Authentication Failures** | Password policy by length and a common-password list (NIST 800-63B), same error and same time for unknown user and wrong password, throttle per account and source IP (so an attacker cannot lock the real user out), a higher per-account limit with an alert for distributed attacks, and a per-IP limit, short JWT with algorithm, issuer, audience and expiry checked | `passwords.py`, `crypto.py`, `app.py` | `test_a07_authentication.py` |
 | **A08 Software or Data Integrity Failures** | Webhook only trusted with a valid HMAC signature, a recent timestamp and an event id not seen before. JSON into a strict schema, nothing deserialized from pickle or similar | `webhooks.py` | `test_a08_integrity.py` |
 | **A09 Security Logging & Alerting Failures** | JSON audit log for login, access denied, blocked URL, webhook and refund, with request id; sensitive fields masked; an alert rule for many login failures from one IP | `audit.py` | `test_a09_logging_alerting.py` |
 | **A10 Mishandling of Exceptional Conditions** | Generic error with request id and no stack trace; validation errors do not echo the input; an error while checking identity denies access; if the payment provider fails, the refund is rolled back | `app.py`, `db.py` | `test_a10_exceptional_conditions.py` |
@@ -41,7 +41,7 @@ docker build -t owasp-top10-api . && docker run -p 8000:8000 --env-file .env owa
 ## Tests and checks
 
 ```bash
-pytest -q                                   # one file per category, 77 tests
+pytest -q                                   # one file per category, 79 tests
 ruff check .                                # includes the flake8-bandit (S) rules
 bandit -q -r src                            # static security analysis
 pip-audit --strict -r requirements.lock     # known vulnerabilities in dependencies
