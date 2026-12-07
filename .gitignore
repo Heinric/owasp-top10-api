@@ -6,3 +6,8 @@ __pycache__/
 sbom.cdx.json
 *.db
 .env
+
+# Semgrep rules checked out by the security workflow
+.semgrep-rules/
+.coverage
+coverage.xml

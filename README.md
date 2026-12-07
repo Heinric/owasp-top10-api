@@ -1,5 +1,7 @@
 # owasp-top10-api
 
+[![ci](https://github.com/Heinric/owasp-top10-api/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Heinric/owasp-top10-api/actions/workflows/ci.yml) [![security](https://github.com/Heinric/owasp-top10-api/actions/workflows/security.yml/badge.svg?branch=main)](https://github.com/Heinric/owasp-top10-api/actions/workflows/security.yml) [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/Heinric/owasp-top10-api/badge)](https://scorecard.dev/viewer/?uri=github.com/Heinric/owasp-top10-api)
+
 I built this to study the [OWASP Top 10:2025](https://owasp.org/Top10/2025/) in practice. It is a small store API (login, orders, refunds, image preview and a payment webhook), and for each category of the list there is a control in the code and a test that tries the attack.
 
 My background is in information security, and what I wanted to show here is that most of these controls are design decisions that are simple to apply when they come from the start, and expensive when they come after an incident.
@@ -48,6 +50,20 @@ pip-audit --strict -r requirements.lock     # known vulnerabilities in dependenc
 ```
 
 To update dependencies: change `pyproject.toml` and regenerate the lock (command in the first line of `requirements.lock`).
+
+## Quality and security pipeline
+
+Every change goes `dev` → `homolog` → `main` through pull requests, and the same checks run on each step (details in [CONTRIBUTING.md](CONTRIBUTING.md)):
+
+- **Code standards:** ruff lint and format, tests with at least 85% coverage. On top of that, dependencies are installed from the hashed lock file and bandit runs on every build.
+- **Secrets:** gitleaks on the whole git history, plus GitHub secret scanning with push protection.
+- **SAST:** CodeQL (`security-extended`) and Semgrep with rules pinned to a commit; high severity findings fail the build, everything else goes to the Security tab.
+- **Dependencies (SCA):** pip-audit, Dependabot alerts and updates, and dependency review on pull requests, which also blocks GPL/AGPL licenses.
+- **Containers:** hadolint, an SBOM per image (Syft, SPDX) and Grype, which fails on high or critical vulnerabilities that have a fix. Images run as a non-root user.
+- **Supply chain:** every GitHub Action pinned to a commit SHA, read-only workflow tokens by default, OpenSSF Scorecard every week.
+- **Before the commit:** the same checks with pre-commit (`pip install pre-commit && pre-commit install`).
+
+How to report a vulnerability: [SECURITY.md](SECURITY.md).
 
 ## Decisions
 

@@ -1,0 +1,17 @@
+# Gitleaks: default rules plus a short, reviewed allowlist.
+# Each entry is a known false positive; never add real credentials here.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Test fixtures use fake keys"
+paths = ['''^tests/''']
+
+[[allowlists]]
+description = "List of weak passwords the API refuses on purpose"
+paths = ['''^src/secureapi/passwords\.py$''']
+
+[[allowlists]]
+description = "FastAPI docs_url setting, not a key"
+regexTarget = "line"
+regexes = ['''docs_url=None if settings\.is_prod''']
