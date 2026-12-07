@@ -27,8 +27,9 @@ def test_payment_provider_failure_leaves_no_partial_refund(make_client):
     client = make_client(gateway=down)
     headers = register_and_login(client, "henry@example.com")
     order_id = new_order(client, headers, total=1000)
-    r = client.post(f"/orders/{order_id}/refunds", headers={**headers, "Idempotency-Key": "key-timeout"},
-                    json={"amount_cents": 500})
+    r = client.post(
+        f"/orders/{order_id}/refunds", headers={**headers, "Idempotency-Key": "key-timeout"}, json={"amount_cents": 500}
+    )
     assert r.status_code == 502
     assert client.get(f"/orders/{order_id}", headers=headers).json()["refunded_cents"] == 0
     assert client.app.state.db.query("SELECT count(*) FROM refunds")[0][0] == 0

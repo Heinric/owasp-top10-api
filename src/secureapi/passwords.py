@@ -6,9 +6,21 @@ service (for example the k-anonymity range API from Have I Been Pwned)."""
 from __future__ import annotations
 
 COMMON = {
-    "123456789012", "password1234", "qwertyuiop12", "senha1234567", "iloveyou1234", "admin1234567",
-    "welcome12345", "letmein12345", "passw0rd1234", "abc123456789", "000000000000", "111111111111",
-    "correcthorsebatterystaple", "trocar@123456", "mudar@123456",
+    "123456789012",
+    "password1234",
+    "qwertyuiop12",
+    "senha1234567",
+    "iloveyou1234",
+    "admin1234567",
+    "welcome12345",
+    "letmein12345",
+    "passw0rd1234",
+    "abc123456789",
+    "000000000000",
+    "111111111111",
+    "correcthorsebatterystaple",
+    "trocar@123456",
+    "mudar@123456",
 }
 
 

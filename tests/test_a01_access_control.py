@@ -23,8 +23,9 @@ def test_user_cannot_read_another_users_order_idor(client, alice, bob, caplog):
 
 def test_user_cannot_refund_another_users_order(client, alice, bob):
     order_id = new_order(client, alice)
-    r = client.post(f"/orders/{order_id}/refunds", headers={**bob, "Idempotency-Key": "k-12345678"},
-                    json={"amount_cents": 100})
+    r = client.post(
+        f"/orders/{order_id}/refunds", headers={**bob, "Idempotency-Key": "k-12345678"}, json={"amount_cents": 100}
+    )
     assert r.status_code == 404
 
 
@@ -41,28 +42,34 @@ def test_admin_route_needs_admin_role_from_the_database(client, alice):
 
 
 def test_extra_fields_are_rejected_mass_assignment(client, alice):
-    r = client.post("/orders", headers=alice, json={"item": "x", "total_cents": 10, "address": "y",
-                                                     "owner_id": "someone-else"})
+    r = client.post(
+        "/orders", headers=alice, json={"item": "x", "total_cents": 10, "address": "y", "owner_id": "someone-else"}
+    )
     assert r.status_code == 422
 
 
 PUBLIC = lambda host: ["93.184.215.14"]  # noqa: E731
 
 
-@pytest.mark.parametrize("url,reason", [
-    ("http://images.example.com/a.png", "only https"),
-    ("https://169.254.169.254/latest/meta-data/", "allowlist"),
-    ("https://user:pw@images.example.com/a.png", "credentials"),
-    ("https://images.example.com:8443/a.png", "default https port"),
-    ("https://evil.example.net/a.png", "allowlist"),
-])
+@pytest.mark.parametrize(
+    "url,reason",
+    [
+        ("http://images.example.com/a.png", "only https"),
+        ("https://169.254.169.254/latest/meta-data/", "allowlist"),
+        ("https://user:pw@images.example.com/a.png", "credentials"),
+        ("https://images.example.com:8443/a.png", "default https port"),
+        ("https://evil.example.net/a.png", "allowlist"),
+    ],
+)
 def test_ssrf_url_checks(url, reason):
     with pytest.raises(ssrf.BlockedURL, match=reason):
         ssrf.check_url(url, ["images.example.com"], PUBLIC)
 
 
-@pytest.mark.parametrize("address", ["127.0.0.1", "10.0.0.5", "169.254.169.254", "192.168.1.1", "::1",
-                                     "fd00::1", "::ffff:10.0.0.1", "0.0.0.0"])
+@pytest.mark.parametrize(
+    "address",
+    ["127.0.0.1", "10.0.0.5", "169.254.169.254", "192.168.1.1", "::1", "fd00::1", "::ffff:10.0.0.1", "0.0.0.0"],
+)
 def test_ssrf_allowed_host_resolving_to_internal_address_is_blocked(address):
     with pytest.raises(ssrf.BlockedURL, match="non-public"):
         ssrf.check_url("https://images.example.com/a.png", ["images.example.com"], lambda h: [address])
@@ -77,14 +84,16 @@ def test_ssrf_connection_is_pinned_to_the_checked_address_and_redirects_are_not_
         return httpx.Response(302, headers={"location": "http://169.254.169.254/"})
 
     with pytest.raises(ssrf.BlockedURL, match="redirects"):
-        ssrf.fetch_image("https://images.example.com/a.png", ["images.example.com"], PUBLIC,
-                         httpx.MockTransport(handler))
+        ssrf.fetch_image(
+            "https://images.example.com/a.png", ["images.example.com"], PUBLIC, httpx.MockTransport(handler)
+        )
     assert seen == {"host": "93.184.215.14", "header": "images.example.com", "sni": "images.example.com"}
 
 
 def test_ssrf_size_and_type_limits():
-    big = httpx.MockTransport(lambda r: httpx.Response(200, headers={"content-type": "image/png"},
-                                                       content=b"x" * (ssrf.MAX_BYTES + 1)))
+    big = httpx.MockTransport(
+        lambda r: httpx.Response(200, headers={"content-type": "image/png"}, content=b"x" * (ssrf.MAX_BYTES + 1))
+    )
     with pytest.raises(ssrf.BlockedURL, match="too large"):
         ssrf.fetch_image("https://images.example.com/a.png", ["images.example.com"], PUBLIC, big)
     html = httpx.MockTransport(lambda r: httpx.Response(200, headers={"content-type": "text/html"}, content=b"<p>"))

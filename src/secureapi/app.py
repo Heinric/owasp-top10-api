@@ -3,7 +3,6 @@
 Run: `uvicorn secureapi.app:app --no-server-header` (see README).
 """
 
-
 import logging
 import uuid
 from collections.abc import Callable
@@ -111,10 +110,13 @@ class BodySizeLimit:
         return await self.app(scope, limited, send)
 
 
-def create_app(settings: Settings | None = None, db: Database | None = None,
-               gateway: Callable[[str, int], None] = offline_gateway,
-               resolver: Callable[[str], list[str]] = ssrf.default_resolver,
-               image_transport: httpx.BaseTransport | None = None) -> FastAPI:
+def create_app(
+    settings: Settings | None = None,
+    db: Database | None = None,
+    gateway: Callable[[str, int], None] = offline_gateway,
+    resolver: Callable[[str], list[str]] = ssrf.default_resolver,
+    image_transport: httpx.BaseTransport | None = None,
+) -> FastAPI:
     settings = settings or load_settings()
     db = db or Database(settings.database_path)
     cipher = FieldCipher(settings.encryption_key)
@@ -128,14 +130,22 @@ def create_app(settings: Settings | None = None, db: Database | None = None,
     refunds_by_user = RateLimiter(limit=5, window_seconds=60)
 
     # A02: no interactive docs or schema in production
-    app = FastAPI(title="secureapi", docs_url=None if settings.is_prod else "/docs", redoc_url=None,
-                  openapi_url=None if settings.is_prod else "/openapi.json")
+    app = FastAPI(
+        title="secureapi",
+        docs_url=None if settings.is_prod else "/docs",
+        redoc_url=None,
+        openapi_url=None if settings.is_prod else "/openapi.json",
+    )
     app.state.db, app.state.audit, app.state.settings = db, audit, settings
 
     if settings.cors_origins:
-        app.add_middleware(CORSMiddleware, allow_origins=settings.cors_origins, allow_credentials=False,
-                           allow_methods=["GET", "POST"], allow_headers=["Authorization", "Content-Type",
-                                                                          "Idempotency-Key"])
+        app.add_middleware(
+            CORSMiddleware,
+            allow_origins=settings.cors_origins,
+            allow_credentials=False,
+            allow_methods=["GET", "POST"],
+            allow_headers=["Authorization", "Content-Type", "Idempotency-Key"],
+        )
 
     @app.middleware("http")
     async def request_context(request: Request, call_next):
@@ -152,20 +162,28 @@ def create_app(settings: Settings | None = None, db: Database | None = None,
     @app.exception_handler(RequestValidationError)
     async def validation_error(request: Request, exc: RequestValidationError):
         fields = [{"field": ".".join(str(p) for p in e["loc"][1:]), "problem": e["type"]} for e in exc.errors()]
-        return JSONResponse({"error": "invalid_request", "fields": fields,
-                             "request_id": getattr(request.state, "request_id", None)}, status_code=422)
+        return JSONResponse(
+            {"error": "invalid_request", "fields": fields, "request_id": getattr(request.state, "request_id", None)},
+            status_code=422,
+        )
 
     @app.exception_handler(StarletteHTTPException)
     async def http_error(request: Request, exc: StarletteHTTPException):
-        return JSONResponse({"error": exc.detail, "request_id": getattr(request.state, "request_id", None)},
-                            status_code=exc.status_code, headers=getattr(exc, "headers", None))
+        return JSONResponse(
+            {"error": exc.detail, "request_id": getattr(request.state, "request_id", None)},
+            status_code=exc.status_code,
+            headers=getattr(exc, "headers", None),
+        )
 
     @app.exception_handler(Exception)
     async def unexpected_error(request: Request, exc: Exception):
         request_id = getattr(request.state, "request_id", None)
         log.exception("unhandled error request_id=%s", request_id)
-        return JSONResponse({"error": "internal_error", "request_id": request_id}, status_code=500,
-                            headers={**SECURITY_HEADERS, "X-Request-Id": request_id or ""})
+        return JSONResponse(
+            {"error": "internal_error", "request_id": request_id},
+            status_code=500,
+            headers={**SECURITY_HEADERS, "X-Request-Id": request_id or ""},
+        )
 
     bearer = HTTPBearer(auto_error=False)
 
@@ -173,8 +191,7 @@ def create_app(settings: Settings | None = None, db: Database | None = None,
         return {"request_id": request.state.request_id, "ip": request.client.host if request.client else None}
 
     # A01 + A07: one dependency decides who the caller is; any doubt means "not authenticated" (fail closed).
-    def current_user(request: Request,
-                     creds: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)]) -> dict:
+    def current_user(request: Request, creds: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)]) -> dict:
         if creds is None:
             raise HTTPException(401, "authentication_required", headers={"WWW-Authenticate": "Bearer"})
         try:
@@ -216,8 +233,11 @@ def create_app(settings: Settings | None = None, db: Database | None = None,
         c = ctx(request)
         email = body.email.lower()
         pair_key, account_key, ip_key = f"acct-ip:{email}|{c['ip']}", f"acct:{email}", f"ip:{c['ip']}"
-        limits = {"account_and_ip": (login_by_account_ip, pair_key), "account": (login_by_account, account_key),
-                  "ip": (login_by_ip, ip_key)}
+        limits = {
+            "account_and_ip": (login_by_account_ip, pair_key),
+            "account": (login_by_account, account_key),
+            "ip": (login_by_ip, ip_key),
+        }
         hit_limit = next((name for name, (limiter, key) in limits.items() if limiter.blocked(key)), None)
         if hit_limit:
             audit.event("login_throttled", limit=hit_limit, **c)
@@ -241,18 +261,28 @@ def create_app(settings: Settings | None = None, db: Database | None = None,
 
     @app.post("/orders", status_code=201)
     def create_order(body: OrderIn, user: User) -> dict:
-        order_id = db.create_order(user["id"], body.item, body.total_cents,
-                                   lambda oid: cipher.encrypt(body.address, oid))
+        order_id = db.create_order(
+            user["id"], body.item, body.total_cents, lambda oid: cipher.encrypt(body.address, oid)
+        )
         return {"id": order_id}
 
     def public(order) -> dict:
-        return {"id": order["id"], "item": order["item"], "total_cents": order["total_cents"],
-                "refunded_cents": order["refunded_cents"], "created_at": order["created_at"]}
+        return {
+            "id": order["id"],
+            "item": order["item"],
+            "total_cents": order["total_cents"],
+            "refunded_cents": order["refunded_cents"],
+            "created_at": order["created_at"],
+        }
 
     @app.get("/orders")
-    def list_orders(user: User, item: Annotated[str | None, Query(max_length=100)] = None,
-                    sort: Literal["created_at", "total", "item"] = "created_at", desc: bool = True,
-                    limit: Annotated[int, Query(ge=1, le=100)] = 20) -> list[dict]:
+    def list_orders(
+        user: User,
+        item: Annotated[str | None, Query(max_length=100)] = None,
+        sort: Literal["created_at", "total", "item"] = "created_at",
+        desc: bool = True,
+        limit: Annotated[int, Query(ge=1, le=100)] = 20,
+    ) -> list[dict]:
         return [public(o) for o in db.search_orders(user["id"], item, sort, desc, limit)]
 
     @app.get("/orders/{order_id}")
@@ -265,8 +295,13 @@ def create_app(settings: Settings | None = None, db: Database | None = None,
         return {**public(order), "address": cipher.decrypt(order["address_enc"], order["id"])}
 
     @app.post("/orders/{order_id}/refunds", status_code=201)
-    def refund(order_id: str, body: RefundIn, user: User, request: Request,
-               idempotency_key: Annotated[str, Header(min_length=8, max_length=64)]) -> dict:
+    def refund(
+        order_id: str,
+        body: RefundIn,
+        user: User,
+        request: Request,
+        idempotency_key: Annotated[str, Header(min_length=8, max_length=64)],
+    ) -> dict:
         key = f"refund:{user['id']}"
         if refunds_by_user.blocked(key):
             raise HTTPException(429, "too_many_refunds", headers={"Retry-After": "60"})
@@ -285,11 +320,19 @@ def create_app(settings: Settings | None = None, db: Database | None = None,
         except ValueError:
             raise HTTPException(409, "amount_above_refundable") from None
         except GatewayError:
-            audit.event("refund_failed", actor=user["id"], resource=f"order:{order_id}", outcome="error",
-                        **ctx(request))
+            audit.event(
+                "refund_failed", actor=user["id"], resource=f"order:{order_id}", outcome="error", **ctx(request)
+            )
             raise HTTPException(502, "payment_provider_unavailable_nothing_was_refunded") from None
-        audit.event("refund", actor=user["id"], resource=f"order:{order_id}", outcome="allowed",
-                    amount_cents=result["amount_cents"], replayed=result["replayed"], **ctx(request))
+        audit.event(
+            "refund",
+            actor=user["id"],
+            resource=f"order:{order_id}",
+            outcome="allowed",
+            amount_cents=result["amount_cents"],
+            replayed=result["replayed"],
+            **ctx(request),
+        )
         return result
 
     @app.post("/images/preview")
@@ -304,8 +347,9 @@ def create_app(settings: Settings | None = None, db: Database | None = None,
         return {"content_type": content_type, "bytes": size}
 
     @app.post("/webhooks/payments")
-    async def payment_webhook(request: Request,
-                              signature: Annotated[str | None, Header(alias="X-Signature")] = None) -> dict:
+    async def payment_webhook(
+        request: Request, signature: Annotated[str | None, Header(alias="X-Signature")] = None
+    ) -> dict:
         body = await request.body()
         try:
             webhooks.verify(settings.webhook_secret, body, signature)

@@ -32,10 +32,25 @@ class Audit:
         self._failures: dict[str, deque[float]] = defaultdict(deque)
         self.alerts: list[dict] = []
 
-    def event(self, kind: str, *, request_id: str | None = None, actor: str | None = None,
-              ip: str | None = None, outcome: str = "denied", **details) -> dict:
-        record = {"ts": datetime.now(UTC).isoformat(), "event": kind, "outcome": outcome,
-                  "request_id": request_id, "actor": actor, "ip": ip, **_mask(details)}
+    def event(
+        self,
+        kind: str,
+        *,
+        request_id: str | None = None,
+        actor: str | None = None,
+        ip: str | None = None,
+        outcome: str = "denied",
+        **details,
+    ) -> dict:
+        record = {
+            "ts": datetime.now(UTC).isoformat(),
+            "event": kind,
+            "outcome": outcome,
+            "request_id": request_id,
+            "actor": actor,
+            "ip": ip,
+            **_mask(details),
+        }
         logger.info(json.dumps(record, default=str))
         if kind == "login_failed" and ip:
             self._track_failure(ip, record)
@@ -48,7 +63,13 @@ class Audit:
         while q and now - q[0] > self.window:
             q.popleft()
         if len(q) == self.alert_threshold:  # fire once when the threshold is crossed, not on every request
-            alert = {"ts": record["ts"], "event": "alert", "rule": "login_failures_by_ip", "ip": ip,
-                     "count": len(q), "window_seconds": self.window}
+            alert = {
+                "ts": record["ts"],
+                "event": "alert",
+                "rule": "login_failures_by_ip",
+                "ip": ip,
+                "count": len(q),
+                "window_seconds": self.window,
+            }
             self.alerts.append(alert)
             logger.warning(json.dumps(alert))

@@ -6,8 +6,9 @@ from tests.conftest import new_order
 
 
 def refund(client, headers, order_id, amount, key):
-    return client.post(f"/orders/{order_id}/refunds", headers={**headers, "Idempotency-Key": key},
-                       json={"amount_cents": amount})
+    return client.post(
+        f"/orders/{order_id}/refunds", headers={**headers, "Idempotency-Key": key}, json={"amount_cents": amount}
+    )
 
 
 def test_refund_cannot_exceed_what_is_left(client, alice):
@@ -52,6 +53,7 @@ def test_refunds_are_rate_limited_per_user(client, alice):
 
 
 def test_large_bodies_are_rejected_before_parsing(client, alice):
-    r = client.post("/orders", headers={**alice, "Content-Type": "application/json"},
-                    content=b"{" + b" " * (70 * 1024) + b"}")
+    r = client.post(
+        "/orders", headers={**alice, "Content-Type": "application/json"}, content=b"{" + b" " * (70 * 1024) + b"}"
+    )
     assert r.status_code == 413

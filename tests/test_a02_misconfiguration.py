@@ -19,13 +19,16 @@ def test_security_headers_on_every_response(client):
     assert "x-request-id" in headers
 
 
-@pytest.mark.parametrize("override,message", [
-    ({"JWT_SECRET": ""}, "JWT_SECRET is required"),
-    ({"JWT_SECRET": "short"}, "at least 32"),
-    ({"ENCRYPTION_KEY": base64.b64encode(b"short").decode()}, "32 bytes"),
-    ({"CORS_ORIGINS": "*"}, "explicit https origins"),
-    ({"APP_ENV": "staging-ish"}, "APP_ENV"),
-])
+@pytest.mark.parametrize(
+    "override,message",
+    [
+        ({"JWT_SECRET": ""}, "JWT_SECRET is required"),
+        ({"JWT_SECRET": "short"}, "at least 32"),
+        ({"ENCRYPTION_KEY": base64.b64encode(b"short").decode()}, "32 bytes"),
+        ({"CORS_ORIGINS": "*"}, "explicit https origins"),
+        ({"APP_ENV": "staging-ish"}, "APP_ENV"),
+    ],
+)
 def test_production_refuses_to_start_with_unsafe_settings(override, message):
     with pytest.raises(ConfigError, match=message):
         load_settings({**ENV, "APP_ENV": "prod", **override})

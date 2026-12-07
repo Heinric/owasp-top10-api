@@ -83,8 +83,10 @@ class Database:
     def create_user(self, email: str, password_hash: str, role: str = "customer") -> str:
         user_id = str(uuid.uuid4())
         with self.transaction() as c:
-            c.execute("INSERT INTO users (id, email, password_hash, role) VALUES (?, ?, ?, ?)",
-                      (user_id, email.lower(), password_hash, role))
+            c.execute(
+                "INSERT INTO users (id, email, password_hash, role) VALUES (?, ?, ?, ?)",
+                (user_id, email.lower(), password_hash, role),
+            )
         return user_id
 
     def user_by_email(self, email: str) -> sqlite3.Row | None:
@@ -99,8 +101,11 @@ class Database:
     def create_order(self, owner_id: str, item: str, total_cents: int, encrypt) -> str:
         order_id = str(uuid.uuid4())
         with self.transaction() as c:
-            c.execute("INSERT INTO orders (id, owner_id, item, total_cents, address_enc, created_at) "
-                      "VALUES (?, ?, ?, ?, ?, ?)", (order_id, owner_id, item, total_cents, encrypt(order_id), _now()))
+            c.execute(
+                "INSERT INTO orders (id, owner_id, item, total_cents, address_enc, created_at) "
+                "VALUES (?, ?, ?, ?, ?, ?)",
+                (order_id, owner_id, item, total_cents, encrypt(order_id), _now()),
+            )
         return order_id
 
     def order_for_owner(self, order_id: str, owner_id: str) -> sqlite3.Row | None:
@@ -126,16 +131,19 @@ class Database:
             order = c.execute("SELECT * FROM orders WHERE id = ? AND owner_id = ?", (order_id, owner_id)).fetchone()
             if order is None:
                 raise LookupError("order not found")
-            previous = c.execute("SELECT * FROM refunds WHERE order_id = ? AND idempotency_key = ?",
-                                 (order_id, idempotency_key)).fetchone()
+            previous = c.execute(
+                "SELECT * FROM refunds WHERE order_id = ? AND idempotency_key = ?", (order_id, idempotency_key)
+            ).fetchone()
             if previous is not None:
                 return {"refund_id": previous["id"], "amount_cents": previous["amount_cents"], "replayed": True}
             if amount_cents > order["total_cents"] - order["refunded_cents"]:
                 raise ValueError("amount is above what can still be refunded")
             charge(order_id, amount_cents)
             refund_id = str(uuid.uuid4())
-            c.execute("INSERT INTO refunds (id, order_id, amount_cents, idempotency_key, created_at) "
-                      "VALUES (?, ?, ?, ?, ?)", (refund_id, order_id, amount_cents, idempotency_key, _now()))
+            c.execute(
+                "INSERT INTO refunds (id, order_id, amount_cents, idempotency_key, created_at) VALUES (?, ?, ?, ?, ?)",
+                (refund_id, order_id, amount_cents, idempotency_key, _now()),
+            )
             c.execute("UPDATE orders SET refunded_cents = refunded_cents + ? WHERE id = ?", (amount_cents, order_id))
         return {"refund_id": refund_id, "amount_cents": amount_cents, "replayed": False}
 

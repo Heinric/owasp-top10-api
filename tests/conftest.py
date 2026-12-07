@@ -27,6 +27,7 @@ def make_client(settings):
     def make(**kwargs):
         app = create_app(settings, **kwargs)
         return TestClient(app, raise_server_exceptions=False)
+
     return make
 
 
@@ -54,5 +55,6 @@ def bob(client):
 
 
 def new_order(client, headers, item="Coffee beans", total=5000):
-    return client.post("/orders", headers=headers,
-                       json={"item": item, "total_cents": total, "address": "Rua das Flores 10"}).json()["id"]
+    return client.post(
+        "/orders", headers=headers, json={"item": item, "total_cents": total, "address": "Rua das Flores 10"}
+    ).json()["id"]

@@ -13,8 +13,9 @@ def send(client, event: dict, secret: str = SECRET, ts: int | None = None, tampe
     header = webhooks.sign(secret, body, ts or int(time.time()))
     if tamper:
         body = body.replace(b"1000", b"9999")
-    return client.post("/webhooks/payments", content=body, headers={"X-Signature": header,
-                                                                      "Content-Type": "application/json"})
+    return client.post(
+        "/webhooks/payments", content=body, headers={"X-Signature": header, "Content-Type": "application/json"}
+    )
 
 
 EVENT = {"id": "evt_1", "type": "payment.succeeded", "order_id": "o1", "amount_cents": 1000}

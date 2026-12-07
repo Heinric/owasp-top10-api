@@ -41,8 +41,9 @@ def is_public(address: str) -> bool:
     return ip.is_global and not ip.is_multicast
 
 
-def check_url(url: str, allowed_hosts: list[str], resolver: Callable[[str], list[str]] = default_resolver
-              ) -> tuple[str, str, str]:
+def check_url(
+    url: str, allowed_hosts: list[str], resolver: Callable[[str], list[str]] = default_resolver
+) -> tuple[str, str, str]:
     """Returns (host, pinned address, path) or raises BlockedURL."""
     parts = urlsplit(url)
     if parts.scheme != "https":
@@ -63,14 +64,18 @@ def check_url(url: str, allowed_hosts: list[str], resolver: Callable[[str], list
     return host, addresses[0], path
 
 
-def fetch_image(url: str, allowed_hosts: list[str], resolver: Callable[[str], list[str]] = default_resolver,
-                transport: httpx.BaseTransport | None = None) -> tuple[str, int]:
+def fetch_image(
+    url: str,
+    allowed_hosts: list[str],
+    resolver: Callable[[str], list[str]] = default_resolver,
+    transport: httpx.BaseTransport | None = None,
+) -> tuple[str, int]:
     host, address, path = check_url(url, allowed_hosts, resolver)
     target = f"[{address}]" if ":" in address else address
-    with httpx.Client(transport=transport, follow_redirects=False,
-                      timeout=httpx.Timeout(3.0, connect=2.0)) as client:
-        with client.stream("GET", f"https://{target}{path}", headers={"Host": host},
-                           extensions={"sni_hostname": host}) as resp:
+    with httpx.Client(transport=transport, follow_redirects=False, timeout=httpx.Timeout(3.0, connect=2.0)) as client:
+        with client.stream(
+            "GET", f"https://{target}{path}", headers={"Host": host}, extensions={"sni_hostname": host}
+        ) as resp:
             if resp.is_redirect:
                 raise BlockedURL("redirects are not followed")
             if resp.status_code != 200:

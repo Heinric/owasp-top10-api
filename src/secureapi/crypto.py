@@ -36,15 +36,27 @@ def verify_password(stored_hash: str | None, password: str) -> bool:
 
 def issue_token(secret: str, user_id: str, role: str, minutes: int) -> str:
     now = datetime.now(UTC)
-    claims = {"sub": user_id, "role": role, "iss": ISSUER, "aud": AUDIENCE, "iat": now,
-              "exp": now + timedelta(minutes=minutes)}
+    claims = {
+        "sub": user_id,
+        "role": role,
+        "iss": ISSUER,
+        "aud": AUDIENCE,
+        "iat": now,
+        "exp": now + timedelta(minutes=minutes),
+    }
     return jwt.encode(claims, secret, algorithm="HS256")
 
 
 def decode_token(secret: str, token: str) -> dict:
     """Raises jwt.InvalidTokenError on anything unexpected, including `alg: none`."""
-    return jwt.decode(token, secret, algorithms=["HS256"], audience=AUDIENCE, issuer=ISSUER,
-                      options={"require": ["exp", "iat", "sub", "iss", "aud"]})
+    return jwt.decode(
+        token,
+        secret,
+        algorithms=["HS256"],
+        audience=AUDIENCE,
+        issuer=ISSUER,
+        options={"require": ["exp", "iat", "sub", "iss", "aud"]},
+    )
 
 
 class FieldCipher:

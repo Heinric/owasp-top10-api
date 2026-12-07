@@ -52,15 +52,22 @@ def test_distributed_attack_on_one_account_is_stopped_and_alerted(client, alice,
     with caplog.at_level("INFO", logger="secureapi.audit"):
         for i in range(50):  # one attempt from each of 50 addresses
             from_ip(client, f"10.1.{i // 250}.{i % 250 + 1}").post(
-                "/auth/login", json={"email": "alice@example.com", "password": "guessing guessing"})
+                "/auth/login", json={"email": "alice@example.com", "password": "guessing guessing"}
+            )
     r = from_ip(client, "192.0.2.99").post("/auth/login", json={"email": "alice@example.com", "password": PASSWORD})
     assert r.status_code == 429
     assert '"event": "account_under_attack"' in caplog.text
 
 
 def forge(claims: dict, secret: str = "test-secret-with-more-than-32-characters!!", alg: str = "HS256") -> str:
-    base = {"sub": "x", "role": "admin", "iss": ISSUER, "aud": AUDIENCE, "iat": datetime.now(UTC),
-            "exp": datetime.now(UTC) + timedelta(minutes=5)}
+    base = {
+        "sub": "x",
+        "role": "admin",
+        "iss": ISSUER,
+        "aud": AUDIENCE,
+        "iat": datetime.now(UTC),
+        "exp": datetime.now(UTC) + timedelta(minutes=5),
+    }
     return jwt.encode({**base, **claims}, secret, algorithm=alg)
 
 
